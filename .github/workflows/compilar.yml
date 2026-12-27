@@ -1,0 +1,25 @@
+name: Compilar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir el ZIP
+        run: |
+          zip="$(ls -1 *.zip | sort -V | tail -n 1)"
+          echo "Usando: $zip"
+          mkdir proyecto
+          unzip -q "$zip" -d proyecto
+          raiz="$(find proyecto -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          test -n "$raiz" || { echo "El ZIP no contiene el proyecto"; exit 1; }
+          echo "RAIZ=$raiz" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle -p "$RAIZ" assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bajador-apk
+          path: ${{ env.RAIZ }}/app/build/outputs/apk/debug/*.apk
